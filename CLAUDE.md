@@ -70,3 +70,11 @@ file (or vice versa if Codex left `## Blocked` / `## Implementation notes` in
 a task file first). Keep the two in sync; don't let one drift ahead of the
 other. If Codex's own environment gets a Linear integration later, this
 mirror step can be dropped.
+
+## Sub-agent coordination
+
+Codex implementation defaults to `Context/sub-agent-workflow.md`. Claude
+remains PM and final reviewer; sub-agents are bounded implementers or reviewers
+for one task at a time. If a task cannot be split cleanly, Codex should still
+use the workflow as orchestrator but implement locally and optionally spawn a
+review-only sub-agent after the diff exists.

@@ -14,12 +14,14 @@ This repo is set up for a two-agent workflow:
   Instructions: `AGENTS.md`.
 
 Start with `tasks/00-index.md` for the current backlog and build order.
+Codex implementation should default to `Context/sub-agent-workflow.md`; use
+the templates in `prompts/subagents/` for implementer and reviewer sub-agents.
 
 ## Structure
 
 ```
 Apps/frontend    Next.js 14 (App Router, TS, Tailwind) — frontend server
-Apps/backend     Node WebSocket server — room/presence/chat/queue state
+Apps/backend     Socket.IO on Bun — room/presence/chat/queue state
 Apps/shared      Shared TypeScript types + WebSocket protocol
 tasks/           Phase 1 backlog, one file per task (mirrors Linear)
 Context/spec.md          Product spec (source of truth for requirements)
