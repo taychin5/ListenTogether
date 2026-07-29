@@ -12,7 +12,10 @@ decided, stop and flag it rather than guessing (see "When to stop" below).
   non-goals, and acceptance criteria. Read this before starting any task.
 - `tasks/*.md` — one file per unit of work, sized to be doable in one sitting.
   Each has: description, acceptance criteria, dependencies, and a `Status`
-  field (`todo` / `in-progress` / `in-review` / `done`).
+  field (`todo` / `in-progress` / `in-review` / `done`). These are mirrored
+  from Linear (project "Listen Together", team 11TT) — the `Linear:` line in
+  each file is the issue ID for reference. You still work from this file, not
+  Linear directly; the PM keeps the two in sync.
 - `Apps/shared` — cross-app types and the WebSocket protocol
   (`WSClientEvent` / `WSServerEvent`). Extend this, don't duplicate types in
   `Apps/frontend` or `Apps/backend`.

@@ -2,6 +2,7 @@
 
 **Status:** todo
 **Depends on:** 02, 05
+**Linear:** [11T-82](https://linear.app/11tt/issue/11T-82)
 **Spec reference:** `Context/spec.md` P0 "Shared queue"
 
 ## Description

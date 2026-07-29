@@ -2,6 +2,7 @@
 
 **Status:** todo
 **Depends on:** 02
+**Linear:** [11T-79](https://linear.app/11tt/issue/11T-79)
 **Spec reference:** `Context/spec.md` P0 "YouTube sync via IFrame Player API"
 
 ## Description

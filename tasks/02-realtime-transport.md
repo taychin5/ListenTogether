@@ -2,6 +2,7 @@
 
 **Status:** todo
 **Depends on:** none
+**Linear:** [11T-78](https://linear.app/11tt/issue/11T-78)
 **Spec reference:** `Context/spec.md` P0 "Real-time transport via WebSockets"
 
 ## Description

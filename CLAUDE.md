@@ -44,11 +44,25 @@ that `AGENTS.md` tells Codex to escalate to you.
   are explicitly deferred design questions — don't let a task file jump ahead
   and invent a mechanism Codex then builds against.
 
-## Task tracking note
+## Task tracking (Linear is source of truth)
 
-Task backlog is maintained as markdown files in `/tasks` (not Linear yet —
-Linear wasn't connected when this project was set up). Each task file is
-written so it can be bulk-imported into Linear later: title = filename minus
-number, description = task body, acceptance criteria as a checklist. When
-Linear is connected, offer to migrate the backlog rather than maintaining
-both.
+Backlog now lives in Linear: project **"Listen Together"**, team **11TT**
+(https://linear.app/11tt/project/listen-together-0e6353f0edb8). Milestones map
+1:1 to `Context/spec.md` phasing:
+
+- **Phase 1 — MVP (YouTube sync)** — issues 11T-77 through 11T-82 (room
+  creation, real-time transport, public room list, open text chat, YouTube
+  sync, shared queue).
+- **Phase 2 — Spotify beta** — not yet broken into issues; don't create them
+  until Phase 1 is done and the business/quota prerequisite is addressed.
+- **Phase 3 — Voice, moderation & compliance** — not yet broken into issues;
+  blocked on the design questions in spec.md's "Still Open" section.
+
+`tasks/*.md` still exists as a **local mirror for Codex**, since Codex reads
+the filesystem, not Linear directly. Each file's `Linear:` line links it to
+its issue. Whenever you (Claude) update Linear — re-prioritize, resolve a
+blocker, add a new issue — mirror the change into the matching `tasks/*.md`
+file (or vice versa if Codex left `## Blocked` / `## Implementation notes` in
+a task file first). Keep the two in sync; don't let one drift ahead of the
+other. If Codex's own environment gets a Linear integration later, this
+mirror step can be dropped.

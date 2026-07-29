@@ -2,6 +2,7 @@
 
 **Status:** todo
 **Depends on:** 02
+**Linear:** [11T-81](https://linear.app/11tt/issue/11T-81)
 **Spec reference:** `Context/spec.md` P0 "Open text chat"
 
 ## Description

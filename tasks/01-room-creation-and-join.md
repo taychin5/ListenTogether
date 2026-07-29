@@ -2,6 +2,7 @@
 
 **Status:** todo
 **Depends on:** none
+**Linear:** [11T-77](https://linear.app/11tt/issue/11T-77)
 **Spec reference:** `Context/spec.md` P0 "Room creation requires login; joining does not"
 
 ## Description

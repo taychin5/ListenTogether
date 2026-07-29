@@ -2,6 +2,7 @@
 
 **Status:** todo
 **Depends on:** 01, 02
+**Linear:** [11T-80](https://linear.app/11tt/issue/11T-80)
 **Spec reference:** `Context/spec.md` P0 "Public room list"
 
 ## Description
