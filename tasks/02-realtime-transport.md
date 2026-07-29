@@ -1,0 +1,38 @@
+# 02 — Real-time transport (WebSocket layer)
+
+**Status:** todo
+**Depends on:** none
+**Spec reference:** `Context/spec.md` P0 "Real-time transport via WebSockets"
+
+## Description
+
+All room state (playback sync events, presence, chat, queue updates) must be
+delivered over a persistent WebSocket connection per client — no polling.
+`apps/ws-server/src/index.ts` already has a scaffold with `room:join` and
+`chat:send` partially wired; this task is about hardening it into a real
+transport layer other tasks build on.
+
+## Acceptance criteria
+
+- [ ] Client connects once per session and all room events (presence, chat,
+      queue, playback) flow over that single socket — verify no polling
+      endpoints exist for these.
+- [ ] Reconnect/backoff logic in `apps/web/lib/ws-client.ts` — a dropped
+      connection retries automatically and re-sends `room:join`.
+- [ ] Server-side fan-out (`broadcast` in `apps/ws-server/src/index.ts`)
+      scoped correctly per room — a client in room A never receives room B's
+      events.
+- [ ] Malformed client messages produce a `{ type: "error" }` response, not a
+      server crash.
+
+## Notes for implementer
+
+- In-memory room store (`apps/ws-server/src/rooms.ts`) is a known Phase 1
+  simplification — don't add Redis/Postgres here unless the PM asks; that's
+  a separate future task once horizontal scaling matters.
+
+## Implementation notes
+<!-- filled in by Codex when moving to in-review -->
+
+## Blocked — needs PM input
+<!-- filled in by Codex if a decision is needed -->

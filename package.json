@@ -1,0 +1,18 @@
+{
+  "name": "listen-together",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace=apps/web",
+    "dev:ws": "npm run dev --workspace=apps/ws-server",
+    "build": "npm run build --workspace=apps/web && npm run build --workspace=packages/shared",
+    "lint": "npm run lint --workspace=apps/web"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

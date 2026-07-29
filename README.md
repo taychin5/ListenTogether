@@ -1,0 +1,44 @@
+# Listen Together
+
+Synchronized music/video listening rooms — Spotify + YouTube. See
+`Context/spec.md` for the full product spec.
+
+## Workflow
+
+This repo is set up for a two-agent workflow:
+
+- **Claude (PM)** — owns `Context/spec.md` and `tasks/*.md`, reviews
+  implementation, resolves open questions. Playbook: `CLAUDE.md`.
+- **Codex (implementer)** — picks up tasks from `tasks/*.md`, implements
+  against their acceptance criteria, flags blockers back to the PM.
+  Instructions: `AGENTS.md`.
+
+Start with `tasks/00-index.md` for the current backlog and build order.
+
+## Structure
+
+```
+apps/web         Next.js 14 (App Router, TS, Tailwind) — frontend
+apps/ws-server   Node WebSocket server — room/presence/chat/queue state
+packages/shared  Shared TypeScript types + WebSocket protocol
+tasks/           Phase 1 backlog, one file per task
+Context/spec.md  Product spec (source of truth for requirements)
+```
+
+## Local dev
+
+```bash
+npm install
+npm run dev:ws    # starts the WebSocket server on :8080
+npm run dev:web   # starts Next.js on :3000
+```
+
+Copy `apps/web/.env.example` to `apps/web/.env.local` and fill in as needed
+(YouTube API key for Phase 1; Spotify credentials are Phase 2 — see
+`Context/spec.md` Timeline Considerations for the Spotify API quota
+constraint before building against it).
+
+## Status
+
+Phase 1 (MVP, YouTube-only sync) scaffold only — no features implemented yet.
+See `tasks/00-index.md`.
