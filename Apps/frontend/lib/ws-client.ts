@@ -1,4 +1,4 @@
-// Thin WebSocket client wrapper — connects to apps/ws-server.
+// Thin WebSocket client wrapper — connects to Apps/backend.
 // TODO(tasks/02-realtime-transport.md): add reconnect/backoff and expose a
 // React hook (useRoomSocket) once chat/queue/playback UI needs it.
 

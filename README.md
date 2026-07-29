@@ -18,9 +18,9 @@ Start with `tasks/00-index.md` for the current backlog and build order.
 ## Structure
 
 ```
-apps/web         Next.js 14 (App Router, TS, Tailwind) — frontend
-apps/ws-server   Node WebSocket server — room/presence/chat/queue state
-packages/shared  Shared TypeScript types + WebSocket protocol
+Apps/frontend    Next.js 14 (App Router, TS, Tailwind) — frontend server
+Apps/backend     Node WebSocket server — room/presence/chat/queue state
+Apps/shared      Shared TypeScript types + WebSocket protocol
 tasks/           Phase 1 backlog, one file per task
 Context/spec.md  Product spec (source of truth for requirements)
 ```
@@ -29,11 +29,11 @@ Context/spec.md  Product spec (source of truth for requirements)
 
 ```bash
 npm install
-npm run dev:ws    # starts the WebSocket server on :8080
-npm run dev:web   # starts Next.js on :3000
+npm run dev:backend    # starts the WebSocket server on :8080
+npm run dev:frontend   # starts Next.js on :3000
 ```
 
-Copy `apps/web/.env.example` to `apps/web/.env.local` and fill in as needed
+Copy `Apps/frontend/.env.example` to `Apps/frontend/.env.local` and fill in as needed
 (YouTube API key for Phase 1; Spotify credentials are Phase 2 — see
 `Context/spec.md` Timeline Considerations for the Spotify API quota
 constraint before building against it).

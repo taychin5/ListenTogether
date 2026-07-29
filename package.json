@@ -3,14 +3,13 @@
   "private": true,
   "version": "0.1.0",
   "workspaces": [
-    "apps/*",
-    "packages/*"
+    "Apps/*"
   ],
   "scripts": {
-    "dev:web": "npm run dev --workspace=apps/web",
-    "dev:ws": "npm run dev --workspace=apps/ws-server",
-    "build": "npm run build --workspace=apps/web && npm run build --workspace=packages/shared",
-    "lint": "npm run lint --workspace=apps/web"
+    "dev:frontend": "npm run dev --workspace=Apps/frontend",
+    "dev:backend": "npm run dev --workspace=Apps/backend",
+    "build": "npm run build --workspace=Apps/frontend && npm run build --workspace=Apps/shared",
+    "lint": "npm run lint --workspace=Apps/frontend"
   },
   "engines": {
     "node": ">=20"

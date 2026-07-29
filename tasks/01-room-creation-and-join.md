@@ -19,7 +19,7 @@ real-time state (that's task 02).
 - [ ] A participant opening that link/code can join without creating an
       account or logging in.
 - [ ] The created `Room` record matches the shape in
-      `packages/shared/src/index.ts` (id, name, hostId, platform, isPublic,
+      `Apps/shared/src/index.ts` (id, name, hostId, platform, isPublic,
       createdAt).
 
 ## Notes for implementer

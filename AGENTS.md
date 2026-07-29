@@ -13,12 +13,12 @@ decided, stop and flag it rather than guessing (see "When to stop" below).
 - `tasks/*.md` — one file per unit of work, sized to be doable in one sitting.
   Each has: description, acceptance criteria, dependencies, and a `Status`
   field (`todo` / `in-progress` / `in-review` / `done`).
-- `packages/shared` — cross-app types and the WebSocket protocol
+- `Apps/shared` — cross-app types and the WebSocket protocol
   (`WSClientEvent` / `WSServerEvent`). Extend this, don't duplicate types in
-  `apps/web` or `apps/ws-server`.
-- `apps/web` — Next.js 14 (App Router, TypeScript, Tailwind).
-- `apps/ws-server` — Node WebSocket server holding room/presence/chat/queue
-  state. Currently in-memory (`apps/ws-server/src/rooms.ts`) — that's a known
+  `Apps/frontend` or `Apps/backend`.
+- `Apps/frontend` — Next.js 14 (App Router, TypeScript, Tailwind).
+- `Apps/backend` — Node WebSocket server holding room/presence/chat/queue
+  state. Currently in-memory (`Apps/backend/src/rooms.ts`) — that's a known
   Phase 1 simplification, not a bug.
 
 ## How to pick up work
@@ -60,7 +60,7 @@ decided, stop and flag it rather than guessing (see "When to stop" below).
   Open" questions (e.g., voice permission-granting mechanism, private/unlisted
   room toggle, moderation approach).
 - You need to add a new WebSocket event type not in
-  `packages/shared/src/index.ts` — propose it there first so both apps agree
+  `Apps/shared/src/index.ts` — propose it there first so both apps agree
   on the contract before either implements against it.
 
 Leave the question in the task file under `## Blocked — needs PM input`
@@ -70,6 +70,6 @@ rather than making the call yourself.
 
 - TypeScript strict mode is on everywhere — don't loosen `tsconfig.json`.
 - Keep the WebSocket protocol (`WSClientEvent`/`WSServerEvent` in
-  `packages/shared`) as the only contract between `apps/web` and
-  `apps/ws-server` — no direct imports between the two apps.
+  `Apps/shared`) as the only contract between `Apps/frontend` and
+  `Apps/backend` — no direct imports between the two apps.
 - Favor small, focused PRs per task file over one big change.

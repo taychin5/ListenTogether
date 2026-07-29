@@ -14,7 +14,7 @@ automatically when a track ends.
 - [ ] Any participant (not just host) can add a `QueueItem` to the room's
       queue.
 - [ ] Queue broadcasts to all participants via `queue:update`
-      (`packages/shared/src/index.ts`), not polling.
+      (`Apps/shared/src/index.ts`), not polling.
 - [ ] When the currently playing item ends, the server advances to the next
       queue item and broadcasts a `playback:update` automatically — no host
       action required.

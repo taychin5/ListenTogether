@@ -134,6 +134,6 @@ wss.on("connection", (ws) => {
 
 console.log(`[ws-server] listening on ws://localhost:${PORT}`);
 
-// Exported for a future HTTP route (apps/web) to read the public room list
+// Exported for a future HTTP route (Apps/frontend) to read the public room list
 // without going through a socket — see tasks/03-public-room-list.md.
 export { listPublicRooms };

@@ -1,4 +1,4 @@
-// Shared types between apps/web and apps/ws-server.
+// Shared types between Apps/frontend and Apps/backend.
 // Source of truth for room/session domain model — see Context/spec.md.
 // Phase 1 (MVP) only needs: Room, Participant, ChatMessage, QueueItem, and the
 // WSClientEvent/WSServerEvent union. Spotify-specific fields are stubbed for Phase 2.

@@ -18,7 +18,7 @@ This is the core Phase 1 sync engine — treat drift tolerance seriously.
 - [ ] YouTube IFrame Player API embedded per ToS — never overlaid or
       obscured by app UI (this is a hard requirement, not a nice-to-have).
 - [ ] `resync:request` client event (already stubbed in
-      `packages/shared/src/index.ts` and `apps/ws-server/src/index.ts`)
+      `Apps/shared/src/index.ts` and `Apps/backend/src/index.ts`)
       returns current `PlaybackState` and the client seeks to it.
 - [ ] No video/audio bytes cached or proxied server-side — only
       `externalId`/timestamps in `PlaybackState`/`QueueItem`.

@@ -13,7 +13,7 @@ no permission gating on text (voice is gated, per Phase 3, but text never is).
 
 - [ ] Any participant can send a chat message; all other participants in the
       same room receive it in real time via the WebSocket transport (task 02).
-- [ ] Chat UI mounted in `apps/web/app/room/[id]/page.tsx`.
+- [ ] Chat UI mounted in `Apps/frontend/app/room/[id]/page.tsx`.
 - [ ] No chat message content is persisted server-side beyond an in-memory,
       capped history for late joiners (per spec.md non-goals — no
       recording/storage beyond what's needed for the live session).

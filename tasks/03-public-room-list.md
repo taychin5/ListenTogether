@@ -12,7 +12,7 @@ minimum: room name/host, participant count, and streaming platform
 
 ## Acceptance criteria
 
-- [ ] `apps/web/app/rooms/page.tsx` fetches and renders real rooms (replacing
+- [ ] `Apps/frontend/app/rooms/page.tsx` fetches and renders real rooms (replacing
       the current placeholder) with name/host, participant count, platform.
 - [ ] List updates without a manual page refresh when a room's participant
       count changes (reasonable polling interval or WebSocket-driven is fine
@@ -24,7 +24,7 @@ minimum: room name/host, participant count, and streaming platform
 Spec.md flags: rooms are discoverable by default via this list — do we need
 a private/unlisted room toggle for hosts who don't want their room public?
 This affects the data model (`Room.isPublic` already exists in
-`packages/shared`, but the host-facing UI/flow to set it doesn't). **Do not
+`Apps/shared`, but the host-facing UI/flow to set it doesn't). **Do not
 ship this task without the PM confirming the toggle's UX**, since retrofitting
 it after rooms are already publicly listed is worse than deciding now.
 
