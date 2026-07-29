@@ -1,42 +1,38 @@
-// Listen Together — WebSocket room server (Phase 1: YouTube-only sync).
+// Listen Together — real-time room server (Phase 1: YouTube-only sync).
+// Stack: Socket.IO on Bun — see Context/architecture.md §0 for why (rooms
+// replace manual fan-out, built-in reconnect, official Bun engine).
 // This is a scaffold, not a finished implementation. Each TODO below maps to
-// a task file in /tasks — see AGENTS.md for how implementation work is picked up.
+// a task file in /tasks (mirrored from Linear) — see AGENTS.md for how
+// implementation work is picked up.
 
-import { WebSocketServer, WebSocket } from "ws";
+import { Server } from "socket.io";
+import { BunEngine } from "@socket.io/bun-engine";
 import type { WSClientEvent, WSServerEvent, Participant } from "@listen-together/shared";
 import { createRoom, getRoom, listPublicRooms, removeParticipant } from "./rooms";
 
 const PORT = Number(process.env.WS_PORT ?? 8080);
-const wss = new WebSocketServer({ port: PORT });
+
+const io = new Server({
+  cors: { origin: "*" }, // TODO(tasks/02-realtime-transport.md): restrict to Apps/frontend origin before launch.
+});
+const engine = new BunEngine();
+io.bind(engine);
 
 // Track which room/participant each socket belongs to for cleanup on close.
-const socketMeta = new WeakMap<WebSocket, { roomId: string; participantId: string }>();
+const socketMeta = new Map<string, { roomId: string; participantId: string }>();
 
-function send(ws: WebSocket, event: WSServerEvent) {
-  if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(event));
+function emit<T extends WSServerEvent>(socketId: string, event: T) {
+  io.to(socketId).emit(event.type, event);
 }
 
-function broadcast(roomId: string, event: WSServerEvent) {
-  const state = getRoom(roomId);
-  if (!state) return;
-  // TODO(tasks/02-realtime-transport.md): replace O(n) fan-out with per-room
-  // subscriber set instead of iterating all clients once >1 room exists at scale.
-  wss.clients.forEach((client) => {
-    const meta = socketMeta.get(client);
-    if (meta?.roomId === roomId) send(client, event);
-  });
+function broadcastToRoom(roomId: string, event: WSServerEvent) {
+  // Room-scoped fan-out via Socket.IO's room primitive (Set membership, not
+  // an O(n) scan over every connected client) — see Context/architecture.md §2.
+  io.to(roomId).emit(event.type, event);
 }
 
-wss.on("connection", (ws) => {
-  ws.on("message", (raw) => {
-    let event: WSClientEvent;
-    try {
-      event = JSON.parse(raw.toString());
-    } catch {
-      send(ws, { type: "error", message: "invalid json" });
-      return;
-    }
-
+io.on("connection", (socket) => {
+  const handle = (event: WSClientEvent) => {
     switch (event.type) {
       case "room:join": {
         // TODO(tasks/01-room-creation-and-join.md): validate room exists,
@@ -61,8 +57,9 @@ wss.on("connection", (ws) => {
           connectedAt: new Date().toISOString(),
         };
         state.participants.set(participant.id, participant);
-        socketMeta.set(ws, { roomId: event.roomId, participantId: participant.id });
-        broadcast(event.roomId, {
+        socketMeta.set(socket.id, { roomId: event.roomId, participantId: participant.id });
+        socket.join(event.roomId);
+        broadcastToRoom(event.roomId, {
           type: "presence:update",
           roomId: event.roomId,
           participants: Array.from(state.participants.values()),
@@ -73,12 +70,12 @@ wss.on("connection", (ws) => {
       case "chat:send": {
         // TODO(tasks/04-open-text-chat.md): persist nothing beyond in-memory
         // history cap; add basic rate limiting before public launch.
-        const meta = socketMeta.get(ws);
+        const meta = socketMeta.get(socket.id);
         if (!meta) return;
         const state = getRoom(event.roomId);
         const participant = state?.participants.get(meta.participantId);
         if (!state || !participant) return;
-        broadcast(event.roomId, {
+        broadcastToRoom(event.roomId, {
           type: "chat:message",
           message: {
             id: crypto.randomUUID(),
@@ -110,20 +107,41 @@ wss.on("connection", (ws) => {
       }
 
       case "room:leave": {
-        const meta = socketMeta.get(ws);
-        if (meta) removeParticipant(meta.roomId, meta.participantId);
+        const meta = socketMeta.get(socket.id);
+        if (meta) {
+          removeParticipant(meta.roomId, meta.participantId);
+          socket.leave(meta.roomId);
+        }
         break;
       }
     }
+  };
+
+  // Socket.IO dispatches by event name; map every WSClientEvent["type"] to
+  // the same handler so the switch above stays the single source of truth
+  // for behavior (matches the WSClientEvent union in Apps/shared).
+  const eventTypes: WSClientEvent["type"][] = [
+    "room:join",
+    "room:leave",
+    "chat:send",
+    "queue:add",
+    "playback:control",
+    "resync:request",
+  ];
+  eventTypes.forEach((type) => socket.on(type, handle));
+
+  socket.on("error", () => {
+    emit(socket.id, { type: "error", message: "invalid event" });
   });
 
-  ws.on("close", () => {
-    const meta = socketMeta.get(ws);
+  socket.on("disconnect", () => {
+    const meta = socketMeta.get(socket.id);
     if (!meta) return;
+    socketMeta.delete(socket.id);
     removeParticipant(meta.roomId, meta.participantId);
     const state = getRoom(meta.roomId);
     if (state) {
-      broadcast(meta.roomId, {
+      broadcastToRoom(meta.roomId, {
         type: "presence:update",
         roomId: meta.roomId,
         participants: Array.from(state.participants.values()),
@@ -132,7 +150,14 @@ wss.on("connection", (ws) => {
   });
 });
 
-console.log(`[ws-server] listening on ws://localhost:${PORT}`);
+const { websocket } = engine.handler();
+Bun.serve({
+  port: PORT,
+  fetch: engine.handler().fetch,
+  websocket,
+});
+
+console.log(`[backend] Socket.IO listening on ws://localhost:${PORT} (Bun)`);
 
 // Exported for a future HTTP route (Apps/frontend) to read the public room list
 // without going through a socket — see tasks/03-public-room-list.md.

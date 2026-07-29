@@ -28,9 +28,12 @@ Context/architecture.md  System architecture (source of truth for design)
 
 ## Local dev
 
+Requires [Bun](https://bun.sh) installed for `Apps/backend` (Socket.IO on
+Bun — see `Context/architecture.md` §0 for why) alongside Node for the rest.
+
 ```bash
 npm install
-npm run dev:backend    # starts the WebSocket server on :8080
+npm run dev:backend    # starts the Socket.IO server on :8080 (via Bun)
 npm run dev:frontend   # starts Next.js on :3000
 ```
 

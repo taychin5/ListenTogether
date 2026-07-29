@@ -10,6 +10,65 @@ Scope: Phase 1 (YouTube-only MVP) in full detail. Phase 2 (Spotify) and
 Phase 3 (voice/moderation) are sketched at the end so Phase 1 doesn't
 accidentally foreclose them.
 
+## 0. Stack decision (revised 2026-07-30)
+
+The initial scaffold used the raw `ws` library on plain Node for
+`Apps/backend`. Researched alternatives before any real implementation work
+started on top of it (Linear 11T-78 is still `Todo`), so revising now costs
+nothing. **Two changes, both low-risk swaps on top of the existing
+structure — not a rewrite:**
+
+1. **`ws` → Socket.IO** for `Apps/backend`. Socket.IO gives us **rooms**
+   (`socket.join(roomId)`, `io.to(roomId).emit(...)`) as a first-class
+   primitive, which replaces the manual `wss.clients.forEach(...)` fan-out
+   loop in the original scaffold (that loop was already flagged as an O(n)
+   TODO — Socket.IO's room membership is a Set lookup, not a full scan) and
+   built-in reconnect/backoff on the client, which task 02's acceptance
+   criteria already require and the original scaffold left as a TODO in
+   `lib/ws-client.ts`. The tradeoff is throughput ceiling: `uWebSockets.js`
+   handles 5–10x more concurrent connections at high scale, but that
+   advantage only matters in the tens-of-thousands-of-connections range —
+   nowhere near Phase 1's expected room counts — and it's a lower-level API
+   that would require hand-rolling the exact reconnect/room logic Socket.IO
+   gives us for free. Socket.IO is also what this team already ships on
+   another real-time project (KonKarbKorn, Node + Express + Socket.IO), so
+   this keeps real-time-stack knowledge shared across projects instead of
+   introducing a second pattern to maintain.
+2. **Node → Bun** as the runtime for `Apps/backend` (and the dev toolchain
+   generally). Benchmarked WebSocket workloads show Bun handling ~2.8x more
+   messages/sec at ~30% lower memory than Node for this exact workload
+   shape, and Socket.IO now ships an official Bun engine
+   (`@socket.io/bun-engine`), so this isn't a compatibility gamble. Bun also
+   replaces `tsx`/`ts-node` for dev (native TS execution) and can run/install
+   the whole repo, so it simplifies tooling, not just runtime performance.
+   Code stays Node-API-compatible so it still runs on plain Node if a target
+   host doesn't support Bun — this is a runtime swap, not a lock-in.
+
+**Considered and rejected for now** (revisit only if Phase 1 traffic
+assumptions change materially):
+
+- **Elixir/Phoenix Channels** — wins decisively on raw scale (Phoenix has
+  demonstrated ~2M concurrent connections on one machine vs. ~100k for a
+  well-tuned Node server) and has strong fault-tolerance properties. Not
+  worth it here: it's a full language/runtime switch with no existing team
+  familiarity (the team's other real-time project is Node-based), and
+  Phase 1's scale target doesn't come close to needing BEAM-level connection
+  density. This is the escape hatch if the product needs to scale to
+  hundreds of thousands of concurrent listeners — not a Phase 1 concern.
+- **Cloudflare PartyKit / Durable Objects** — the "one Durable Object per
+  room" model maps unusually well to our per-`Room` state, and it's actively
+  maintained post-Cloudflare-acquisition. Rejected for now because it means
+  rewriting the backend against a different programming model (Durable
+  Objects, not plain Node/Socket.IO) and taking on Cloudflare-specific
+  infrastructure lock-in before Phase 1 has even shipped. Worth reconsidering
+  if/when horizontal scaling becomes the binding constraint (see §3).
+- **Frontend framework swap (Next.js → Vite+React)** — Vite is the better
+  fit in the abstract for a non-SEO, room-based app (faster dev server,
+  fewer opinions), but `Apps/frontend` already has a working App Router
+  scaffold and the win is mostly dev-server speed, not runtime efficiency.
+  Not worth the rewrite cost right now; revisit only if Next.js-specific
+  friction (not perf) actually shows up during implementation.
+
 ## 1. System context
 
 ```mermaid
@@ -39,14 +98,22 @@ have to remember to enforce.
 | Component | Responsibility | Does NOT do |
 |---|---|---|
 | `Apps/frontend` | Room UI, YouTube IFrame mount, chat/queue/presence rendering, WS client (`lib/ws-client.ts`) | Hold authoritative room state — it's a view over what the backend broadcasts |
-| `Apps/backend` | Authoritative room state (presence, chat history, queue, playback position), WS fan-out, room lifecycle | Store audio/video, run the YouTube player itself |
+| `Apps/backend` | Authoritative room state (presence, chat history, queue, playback position), Socket.IO room-scoped fan-out, room lifecycle | Store audio/video, run the YouTube player itself |
 | `Apps/shared` | `WSClientEvent`/`WSServerEvent` protocol, domain types (`Room`, `Participant`, `ChatMessage`, `QueueItem`, `PlaybackState`) | Contain any runtime logic — types only |
 
 **Why a separate backend process instead of Next.js API routes:** Next.js
 API routes/serverless functions don't hold a persistent connection well: a
 WebSocket needs one long-lived process per connection, which doesn't fit the
 request/response, cold-start model most Next.js hosting (Vercel) uses. Hence
-`Apps/backend` is a standalone Node process — see §6 Deployment.
+`Apps/backend` is a standalone Bun process running Socket.IO — see §0 for
+why, §6 for deployment.
+
+**Note on the event names:** `WSClientEvent`/`WSServerEvent` in
+`Apps/shared` describe the message *shapes*, not a literal raw-WebSocket
+transport — Socket.IO carries them as typed events (`socket.emit(event.type,
+event)` / `socket.on(event.type, handler)`), and per-room delivery uses
+Socket.IO's room primitive (`socket.join(roomId)`) instead of the app
+tracking room membership itself.
 
 ## 3. Data model
 
@@ -82,8 +149,10 @@ external dependency, fastest to build against. It means:
   cross-session persistence requirement in spec.md P0.
 - Can't horizontally scale `Apps/backend` past one process (a participant's
   socket and their room's state must live in the same process). Fine at
-  MVP traffic; if that changes, the fix is a shared store (Redis) behind the
-  same `rooms.ts` interface — the interface (`createRoom`, `getRoom`,
+  MVP traffic; if that changes, the concrete fix is `@socket.io/redis-adapter`
+  (all instances share a Redis pub/sub channel so `io.to(roomId).emit(...)`
+  reaches sockets connected to any instance) plus moving `rooms.ts`'s state
+  into Redis itself. The `rooms.ts` interface (`createRoom`, `getRoom`,
   `listPublicRooms`, `removeParticipant`) is deliberately the seam where that
   swap happens later, so don't leak `Map` access outside that file.
 
@@ -186,12 +255,13 @@ Premium rooms (Phase 2), under 2.5s for YouTube rooms (Phase 1). For Phase 1:
 
 - `Apps/frontend`: static/SSR Next.js, deployable to any Node host or
   Vercel-style platform.
-- `Apps/backend`: long-lived Node process, needs a host that supports
-  persistent WebSocket connections (not a serverless/functions platform) —
-  e.g. a small VM, Fly.io, or Railway. `WS_PORT` env var already wired
-  (`Apps/backend/src/index.ts`).
+- `Apps/backend`: long-lived Bun process (Node-compatible fallback if a
+  target host lacks Bun support), needs a host that supports persistent
+  WebSocket connections (not a serverless/functions platform) — e.g. Fly.io
+  or Railway, both of which run Bun without issue. `WS_PORT` env var already
+  wired (`Apps/backend/src/index.ts`).
 - These are two separate deployables from day one, even in local dev
-  (`npm run dev:frontend` / `npm run dev:backend`) — don't merge them into
+  (`bun run dev:frontend` / `bun run dev:backend`) — don't merge them into
   one process later without a PM decision, since it changes the scaling
   story in §3.
 
