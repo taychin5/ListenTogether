@@ -19,7 +19,16 @@ no permission gating on text (voice is gated, per Phase 3, but text never is).
       capped history for late joiners (per spec.md non-goals — no
       recording/storage beyond what's needed for the live session).
 - [ ] Basic abuse prevention: a naive rate limit (e.g., N messages per M
-      seconds per participant) so one client can't flood the room.
+      seconds per participant) so one client can't flood the room
+      (`Context/architecture.md` §9 — token-bucket per participantId,
+      in-memory is fine for Phase 1).
+- [ ] Chat message body is capped at 2000 chars, enforced by the shared Zod
+      schema (`Apps/shared`), not just the UI.
+- [ ] No chat message body ever appears in a server log (§10) — logs may
+      record roomId/participantId/length only.
+- [ ] If chat rendering ever uses `dangerouslySetInnerHTML` (e.g. link
+      previews), it's paired with explicit sanitization (§9) — plain-text
+      rendering via JSX needs no extra step.
 
 ## Implementation notes
 <!-- filled in by Codex when moving to in-review -->

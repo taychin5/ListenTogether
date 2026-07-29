@@ -69,3 +69,7 @@ export type WSServerEvent =
   | { type: "queue:update"; roomId: string; queue: QueueItem[] }
   | { type: "playback:update"; state: PlaybackState }
   | { type: "error"; message: string };
+
+// Runtime validation for the above — see Context/architecture.md §9 and
+// ./validation.ts. Re-exported here so consumers only need one import path.
+export { wsClientEventSchema, parseClientEvent } from "./validation";

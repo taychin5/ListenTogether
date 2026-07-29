@@ -7,13 +7,24 @@
 
 import { Server } from "socket.io";
 import { BunEngine } from "@socket.io/bun-engine";
-import type { WSClientEvent, WSServerEvent, Participant } from "@listen-together/shared";
-import { createRoom, getRoom, listPublicRooms, removeParticipant } from "./rooms";
+import pino from "pino";
+import {
+  parseClientEvent,
+  type WSClientEvent,
+  type WSServerEvent,
+  type Participant,
+} from "@listen-together/shared";
+import { createRoom, getRoom, listPublicRooms, removeParticipant, roomCount } from "./rooms";
 
 const PORT = Number(process.env.WS_PORT ?? 8080);
 
+// See Context/architecture.md §10 — structured logs, never chat content.
+const log = pino({ level: process.env.LOG_LEVEL ?? "info" });
+
 const io = new Server({
-  cors: { origin: "*" }, // TODO(tasks/02-realtime-transport.md): restrict to Apps/frontend origin before launch.
+  // See Context/architecture.md §9 — "*" is a dev-only placeholder. Set
+  // FRONTEND_ORIGIN before any non-local deployment.
+  cors: { origin: process.env.FRONTEND_ORIGIN ?? "*" },
 });
 const engine = new BunEngine();
 io.bind(engine);
@@ -32,11 +43,16 @@ function broadcastToRoom(roomId: string, event: WSServerEvent) {
 }
 
 io.on("connection", (socket) => {
+  log.info({ socketId: socket.id }, "socket connected");
+
   const handle = (event: WSClientEvent) => {
     switch (event.type) {
       case "room:join": {
         // TODO(tasks/01-room-creation-and-join.md): validate room exists,
         // enforce login-required-to-create vs anonymous-join per spec.md.
+        // See Context/architecture.md §9 — room IDs should end up
+        // server-generated at creation time; this create-if-missing
+        // fallback is a Phase 1 placeholder, not the final auth boundary.
         let state = getRoom(event.roomId);
         if (!state) {
           state = createRoom({
@@ -59,6 +75,7 @@ io.on("connection", (socket) => {
         state.participants.set(participant.id, participant);
         socketMeta.set(socket.id, { roomId: event.roomId, participantId: participant.id });
         socket.join(event.roomId);
+        log.info({ roomId: event.roomId, participantId: participant.id }, "participant joined");
         broadcastToRoom(event.roomId, {
           type: "presence:update",
           roomId: event.roomId,
@@ -68,13 +85,18 @@ io.on("connection", (socket) => {
       }
 
       case "chat:send": {
-        // TODO(tasks/04-open-text-chat.md): persist nothing beyond in-memory
-        // history cap; add basic rate limiting before public launch.
+        // TODO(tasks/04-open-text-chat.md): add per-participant rate
+        // limiting (Context/architecture.md §9) before public launch.
         const meta = socketMeta.get(socket.id);
         if (!meta) return;
         const state = getRoom(event.roomId);
         const participant = state?.participants.get(meta.participantId);
         if (!state || !participant) return;
+        // Log metadata only — never the message body (§10).
+        log.info(
+          { roomId: event.roomId, participantId: participant.id, length: event.body.length },
+          "chat message sent",
+        );
         broadcastToRoom(event.roomId, {
           type: "chat:message",
           message: {
@@ -96,13 +118,16 @@ io.on("connection", (socket) => {
 
       case "playback:control": {
         // TODO(tasks/05-youtube-sync.md): broadcast play/pause/seek to all
-        // participants in the room; this is the core sync engine.
+        // participants in the room; this is the core sync engine. Also the
+        // right place to log time-to-first-synced-playback (§10).
         break;
       }
 
       case "resync:request": {
         // TODO(tasks/05-youtube-sync.md): respond with current PlaybackState
-        // so a reconnecting/lagging client can seek to host position.
+        // so a reconnecting/lagging client can seek to host position. Log
+        // the reported drift here too — it's one of spec.md's success
+        // metrics (§10).
         break;
       }
 
@@ -117,9 +142,10 @@ io.on("connection", (socket) => {
     }
   };
 
-  // Socket.IO dispatches by event name; map every WSClientEvent["type"] to
-  // the same handler so the switch above stays the single source of truth
-  // for behavior (matches the WSClientEvent union in Apps/shared).
+  // Socket.IO dispatches by event name. Every payload is validated against
+  // the shared Zod schema before it reaches `handle` — see
+  // Context/architecture.md §9 "Validate at the WS boundary". Invalid
+  // payloads get an {type: "error"} reply and are dropped, never processed.
   const eventTypes: WSClientEvent["type"][] = [
     "room:join",
     "room:leave",
@@ -128,13 +154,25 @@ io.on("connection", (socket) => {
     "playback:control",
     "resync:request",
   ];
-  eventTypes.forEach((type) => socket.on(type, handle));
+  eventTypes.forEach((type) => {
+    socket.on(type, (payload: unknown) => {
+      const event = parseClientEvent({ ...(payload as object), type });
+      if (!event) {
+        log.warn({ socketId: socket.id, type }, "rejected invalid event payload");
+        emit(socket.id, { type: "error", message: `invalid payload for ${type}` });
+        return;
+      }
+      handle(event);
+    });
+  });
 
-  socket.on("error", () => {
+  socket.on("error", (err) => {
+    log.error({ socketId: socket.id, err }, "socket error");
     emit(socket.id, { type: "error", message: "invalid event" });
   });
 
   socket.on("disconnect", () => {
+    log.info({ socketId: socket.id }, "socket disconnected");
     const meta = socketMeta.get(socket.id);
     if (!meta) return;
     socketMeta.delete(socket.id);
@@ -150,14 +188,23 @@ io.on("connection", (socket) => {
   });
 });
 
-const { websocket } = engine.handler();
+const { fetch: engineFetch, websocket } = engine.handler();
+
 Bun.serve({
   port: PORT,
-  fetch: engine.handler().fetch,
   websocket,
+  // §10 — liveness probe for Fly.io/Railway, separate from the Socket.IO
+  // path. Anything not /healthz falls through to the Socket.IO engine.
+  fetch(req, server) {
+    const url = new URL(req.url);
+    if (url.pathname === "/healthz") {
+      return Response.json({ status: "ok", rooms: roomCount() });
+    }
+    return engineFetch(req, server);
+  },
 });
 
-console.log(`[backend] Socket.IO listening on ws://localhost:${PORT} (Bun)`);
+log.info({ port: PORT }, "backend listening (Socket.IO on Bun)");
 
 // Exported for a future HTTP route (Apps/frontend) to read the public room list
 // without going through a socket — see tasks/03-public-room-list.md.

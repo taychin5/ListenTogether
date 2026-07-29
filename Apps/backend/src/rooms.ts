@@ -46,3 +46,8 @@ export function listPublicRooms(): Room[] {
 export function removeParticipant(roomId: string, participantId: string): void {
   rooms.get(roomId)?.participants.delete(participantId);
 }
+
+// Used by the /healthz liveness route — see Context/architecture.md §10.
+export function roomCount(): number {
+  return rooms.size;
+}

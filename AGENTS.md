@@ -26,9 +26,10 @@ decided, stop and flag it rather than guessing (see "When to stop" below).
   (`WSClientEvent` / `WSServerEvent`). Extend this, don't duplicate types in
   `Apps/frontend` or `Apps/backend`.
 - `Apps/frontend` — Next.js 14 (App Router, TypeScript, Tailwind).
-- `Apps/backend` — Node WebSocket server holding room/presence/chat/queue
-  state. Currently in-memory (`Apps/backend/src/rooms.ts`) — that's a known
-  Phase 1 simplification, not a bug.
+- `Apps/backend` — Socket.IO on Bun holding room/presence/chat/queue state.
+  Currently in-memory (`Apps/backend/src/rooms.ts`) — that's a known
+  Phase 1 simplification, not a bug. See `Context/architecture.md` §0 for
+  why Socket.IO/Bun over the original `ws`/Node scaffold.
 
 ## How to pick up work
 
@@ -61,6 +62,18 @@ decided, stop and flag it rather than guessing (see "When to stop" below).
   `Context/spec.md` Timeline Considerations — Extended Quota Mode needs
   250k MAU + a registered business, which we don't have yet). Don't build
   Spotify features assuming production-scale quota.
+- **Every incoming WS event must pass `parseClientEvent` (`Apps/shared`)
+  before your handler touches it.** TypeScript types don't validate at
+  runtime — see `Context/architecture.md` §9. Don't add a new event path
+  that skips this.
+- **Never log a chat message body or any user-typed content verbatim.**
+  Log metadata (roomId, participantId, length) only — see §10.
+- **Never use `dangerouslySetInnerHTML` on chat/display-name content**
+  without an explicit sanitization step (e.g. DOMPurify) alongside it — flag
+  it for PM review if a task seems to need it (§9).
+- **Room IDs are not client-chosen at creation time.** If you're
+  implementing task 01, generate the room ID server-side — don't let the
+  create flow accept a client-supplied ID (§9).
 
 ## When to stop and ask the PM (Claude) instead of guessing
 
@@ -86,3 +99,8 @@ rather than making the call yourself.
   `Apps/shared`) as the only contract between `Apps/frontend` and
   `Apps/backend` — no direct imports between the two apps.
 - Favor small, focused PRs per task file over one big change.
+- Every acceptance-criteria checkbox you check off in `## Implementation
+  notes` needs either a passing automated test or an explicit "manually
+  verified against target" note (`Context/architecture.md` §11) — not
+  neither. Real YouTube playback drift is manual-QA-only; don't imply it's
+  covered by a unit test.

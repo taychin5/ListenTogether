@@ -25,12 +25,28 @@ transport layer other tasks build on.
       events.
 - [ ] Malformed client messages produce a `{ type: "error" }` response, not a
       server crash.
+- [ ] Every incoming event is validated against `parseClientEvent`
+      (`Apps/shared`) before any handler logic runs — invalid payloads get
+      `{ type: "error" }` and are dropped (`Context/architecture.md` §9).
+- [ ] CORS origin is read from `FRONTEND_ORIGIN` (not left as `"*"`) for
+      any non-local run (§9).
+- [ ] `GET /healthz` returns 200 + room count, separate from the Socket.IO
+      path (§10).
+- [ ] Connection/disconnect/room-lifecycle events are logged with
+      structured fields (roomId/participantId), not ad hoc `console.log`
+      (§10).
+- [ ] Automated integration test: real `socket.io-client` instances confirm
+      a client in room A never receives room B's events (§11) — this is the
+      one acceptance criterion above that must be a test, not a manual check.
 
 ## Notes for implementer
 
 - In-memory room store (`Apps/backend/src/rooms.ts`) is a known Phase 1
   simplification — don't add Redis/Postgres here unless the PM asks; that's
   a separate future task once horizontal scaling matters.
+- Zod validation (`parseClientEvent`) and structured logging (`pino`) are
+  already wired into the scaffold — extend the existing pattern rather than
+  introducing a second one.
 
 ## Implementation notes
 <!-- filled in by Codex when moving to in-review -->

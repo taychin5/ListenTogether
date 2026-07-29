@@ -10,6 +10,7 @@
   "dependencies": {
     "@listen-together/shared": "*",
     "@socket.io/bun-engine": "^0.1.0",
+    "pino": "^9.3.0",
     "socket.io": "^4.7.5"
   },
   "devDependencies": {

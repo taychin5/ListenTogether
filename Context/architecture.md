@@ -99,7 +99,7 @@ have to remember to enforce.
 |---|---|---|
 | `Apps/frontend` | Room UI, YouTube IFrame mount, chat/queue/presence rendering, WS client (`lib/ws-client.ts`) | Hold authoritative room state — it's a view over what the backend broadcasts |
 | `Apps/backend` | Authoritative room state (presence, chat history, queue, playback position), Socket.IO room-scoped fan-out, room lifecycle | Store audio/video, run the YouTube player itself |
-| `Apps/shared` | `WSClientEvent`/`WSServerEvent` protocol, domain types (`Room`, `Participant`, `ChatMessage`, `QueueItem`, `PlaybackState`) | Contain any runtime logic — types only |
+| `Apps/shared` | `WSClientEvent`/`WSServerEvent` protocol, domain types (`Room`, `Participant`, `ChatMessage`, `QueueItem`, `PlaybackState`), and the Zod schemas that validate the protocol at runtime (§9) | Contain business logic — its only runtime code is validating its own protocol shapes |
 
 **Why a separate backend process instead of Next.js API routes:** Next.js
 API routes/serverless functions don't hold a persistent connection well: a
@@ -283,3 +283,112 @@ Not building these now — noted so Phase 1 doesn't box them out.
   needs a fundamentally different transport than control messages) and the
   permission-granting mechanism are both open design questions per spec.md
   "Still Open" — don't let a Phase 1/2 task pre-decide either.
+
+## 9. Security
+
+Not covered in the original draft of this doc — added because none of this
+is optional-later hardening; each item below is a gap in the *current*
+scaffold, not a future concern.
+
+- **Validate at the WS boundary — types are not runtime safety.**
+  `WSClientEvent`/`WSServerEvent` in `Apps/shared` are TypeScript types,
+  which vanish at runtime: `JSON.parse` on whatever a client sends produces
+  an untyped object that gets *cast*, not *checked*, before hitting the
+  `switch` in `Apps/backend/src/index.ts`. A client can send a `"type"` that
+  matches but a payload that doesn't (wrong field types, missing fields,
+  extra fields) and nothing currently stops it. Fix: `Apps/shared` exports a
+  Zod schema per event alongside each type; `Apps/backend` validates every
+  incoming event against it before the switch and replies `{type: "error"}`
+  on failure instead of proceeding with unchecked data. This is table stakes
+  before task 02 is marked done, not a nice-to-have.
+- **Room IDs must not be client-chosen.** The current scaffold's
+  `room:join` handler creates a room using whatever `roomId` string the
+  client sent if one doesn't exist yet — that means any client can squat an
+  arbitrary room ID, and there's no enforcement point where "room creation
+  requires login" (spec.md P0) is actually checked at the transport layer.
+  Fix: room IDs are generated server-side (e.g. `nanoid`) at creation time,
+  behind whatever auth check task 01 builds; the WS `room:join` event should
+  only ever *join* a room that's confirmed to exist, never silently create
+  one. This is a correctness fix for task 01, not a separate hardening pass.
+- **Rate limiting on participant-originated events.** `chat:send` and
+  `queue:add` have no write-frequency limit today. Token-bucket per
+  `participantId`, held in the same in-memory `rooms.ts` process — no new
+  infra needed for Phase 1 scale. (Already flagged narrowly in
+  `tasks/04-open-text-chat.md`; stated here as a general rule so it isn't
+  missed for `queue:add` too.)
+- **CORS is currently wide open.** `Server({ cors: { origin: "*" } })` in
+  `Apps/backend/src/index.ts` is a dev-only placeholder. Must be restricted
+  to the deployed `Apps/frontend` origin via an env var before any
+  non-local deployment — wildcard CORS on a socket that accepts
+  room-mutating events is a real cross-site risk, not just hygiene.
+- **Secrets stay server-side.** `SPOTIFY_CLIENT_SECRET` must never be
+  exposed to the browser. Next.js's convention is the enforcement mechanism:
+  only env vars prefixed `NEXT_PUBLIC_` are bundled client-side — anything
+  else (client secret, and `YOUTUBE_API_KEY` if it's ever used for
+  server-side Data API calls rather than just the public IFrame embed) stays
+  unprefixed and is read only in `Apps/backend` or Next.js server-side code,
+  never in a client component.
+- **Chat/display-name content is untrusted user input rendered in the UI.**
+  React/JSX escapes by default, so plain-text rendering isn't an XSS risk
+  out of the box — but this stops being true the moment anyone reaches for
+  `dangerouslySetInnerHTML` (e.g. to support link previews or basic
+  markdown in chat later). Flag any use of it in review; don't let it land
+  without an explicit sanitization step (e.g. DOMPurify) alongside it.
+
+## 10. Observability
+
+- **Structured logs, not ad hoc `console.log`.** Use a leveled logger (e.g.
+  `pino`, which runs natively on Bun) in `Apps/backend`. Log connection,
+  disconnect, and room lifecycle (created / emptied) events with `roomId`/
+  `participantId` as structured fields — not string-interpolated messages —
+  so logs are filterable per room when debugging a specific session.
+- **Never log chat message bodies verbatim.** Log metadata only (`roomId`,
+  `participantId`, message length, timestamp). This isn't just privacy
+  hygiene — it's consistent with spec.md's non-goal of not persisting
+  session content anywhere beyond what's needed for the live session; a log
+  file that captures every chat message defeats that intent through a side
+  door.
+- **Health check endpoint.** Hosting platforms that run persistent
+  processes (Fly.io, Railway — see §7) need a liveness probe. Add a plain
+  HTTP route (`GET /healthz`) on the same Bun server, alongside the
+  Socket.IO engine, returning 200 and a basic room count. This is separate
+  from the Socket.IO path and shouldn't go through `io`.
+- **Capture the numbers spec.md actually asks for.** Success Metrics
+  (spec.md) include median playback drift and "room creation → first synced
+  playback" conversion — both are cheap to capture at points that already
+  exist in the code (`playback:control` handling, `resync:request`
+  handling) but aren't captured today. At minimum, log
+  time-from-room-created-to-first-`playback:control`, and log every
+  `resync:request` with how far the client's reported state had drifted.
+  Without this, "did Phase 1 hit its target" is a guess instead of a number
+  the PM can check.
+
+## 11. Testing strategy
+
+- **Unit test `Apps/backend/src/rooms.ts` directly.** It's pure
+  `Map`-based logic with no socket involved — cheapest, most valuable tests
+  in the codebase, and they should exist before anything else.
+- **Integration-test the protocol with a real Socket.IO client, not a
+  mock.** Spin up the actual server in-process in tests, connect real
+  `socket.io-client` instances, and assert on emitted events. This is the
+  only way to actually verify acceptance criteria like "a client in room A
+  never receives room B's events" (task 02) — mocking Socket.IO would test
+  the mock, not the room-scoping behavior that's the entire point of the
+  task.
+- **What Phase 1 explicitly does NOT get automated coverage for:** real
+  YouTube IFrame playback drift (the <2.5s target from spec.md) requires an
+  actual browser, real network jitter, and a real embedded player — that's
+  manual QA, not a unit test. Don't let a task's acceptance criteria imply
+  automated coverage of a number that can only honestly be checked by hand;
+  say "manually verified against target" explicitly in the task's
+  `## Implementation notes` instead.
+- **Acceptance criteria need evidence, not just checked boxes.** When Codex
+  moves a task to `in-review`, each acceptance-criteria checkbox should map
+  to either a passing automated test or an explicit manual-verification
+  note — per the point above. A checked box with neither is the PM's
+  (Claude's) cue to send it back, per `CLAUDE.md`'s review loop.
+- **CI is not built yet.** Flagging so it isn't forgotten indefinitely: a
+  follow-up task should wire typecheck + unit/integration tests to run on
+  every push. Not a blocker for starting Phase 1 implementation, but should
+  land before Phase 1 is considered "done" — untested merged code is exactly
+  the kind of drift this document exists to prevent.
