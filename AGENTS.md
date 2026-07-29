@@ -10,6 +10,12 @@ decided, stop and flag it rather than guessing (see "When to stop" below).
 
 - `Context/spec.md` — the full product spec. Source of truth for goals,
   non-goals, and acceptance criteria. Read this before starting any task.
+- `Context/architecture.md` — the system architecture: component
+  responsibilities, data model, WebSocket protocol/sequence flows, the
+  host-authoritative sync model, auth boundary, and deployment shape. Build
+  against this structure, not one you infer from the code alone — if a task
+  seems to require deviating from it, that's a PM decision (see "When to
+  stop" below), not a call to make silently.
 - `tasks/*.md` — one file per unit of work, sized to be doable in one sitting.
   Each has: description, acceptance criteria, dependencies, and a `Status`
   field (`todo` / `in-progress` / `in-review` / `done`). These are mirrored
@@ -65,6 +71,10 @@ decided, stop and flag it rather than guessing (see "When to stop" below).
 - You need to add a new WebSocket event type not in
   `Apps/shared/src/index.ts` — propose it there first so both apps agree
   on the contract before either implements against it.
+- Your implementation would deviate from `Context/architecture.md` (e.g.
+  moving playback authority off the host, adding persistence beyond what
+  §3 describes, merging the two deployables) — flag it rather than just
+  building the deviation.
 
 Leave the question in the task file under `## Blocked — needs PM input`
 rather than making the call yourself.

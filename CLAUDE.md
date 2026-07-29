@@ -8,10 +8,14 @@ that `AGENTS.md` tells Codex to escalate to you.
 
 ## The loop
 
-1. **Requirements live in `Context/spec.md`.** If the user changes scope,
-   update the spec first (Goals/Non-Goals/Requirements/Open Questions), then
-   propagate the change into affected `tasks/*.md` files. Don't let tasks
-   drift out of sync with the spec — the spec is upstream.
+1. **Requirements live in `Context/spec.md`; system design lives in
+   `Context/architecture.md`.** If the user changes scope, update the spec
+   first (Goals/Non-Goals/Requirements/Open Questions), then check whether
+   architecture.md needs to change too (new component, new protocol event,
+   different data flow), then propagate into affected `tasks/*.md` files /
+   Linear issues. Don't let tasks drift out of sync with either upstream
+   doc — spec and architecture are both upstream of tasks, and architecture
+   is downstream of spec (design serves requirements, not the reverse).
 2. **Tasks live in `tasks/*.md`, one per file**, sized so Codex can finish one
    in a sitting. Each task needs: a clear description, explicit acceptance
    criteria (testable, not vibes), a `Depends on` list, and a `Status` field.
