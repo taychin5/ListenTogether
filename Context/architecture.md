@@ -23,7 +23,7 @@ structure — not a rewrite:**
    primitive, which replaces the manual `wss.clients.forEach(...)` fan-out
    loop in the original scaffold (that loop was already flagged as an O(n)
    TODO — Socket.IO's room membership is a Set lookup, not a full scan) and
-   built-in reconnect/backoff on the client, which task 02's acceptance
+   built-in reconnect/backoff on the client, which Linear issue 11T-78's acceptance
    criteria already require and the original scaffold left as a TODO in
    `lib/ws-client.ts`. The tradeoff is throughput ceiling: `uWebSockets.js`
    handles 5–10x more concurrent connections at high scale, but that
@@ -231,8 +231,8 @@ Premium rooms (Phase 2), under 2.5s for YouTube rooms (Phase 1). For Phase 1:
   server timestamp in `PlaybackState.updatedAt` and having the client adjust
   its seek target by elapsed time since that timestamp, rather than seeking
   to a stale position. (Not yet in the `PlaybackState` type as a distinct
-  field — `updatedAt` already exists and should be used this way; flag in
-  `tasks/05-youtube-sync.md` / 11T-79 if this needs a dedicated field.)
+  field — `updatedAt` already exists and should be used this way; flag it on
+  Linear issue 11T-79 if this needs a dedicated field.)
 - Do not build periodic/heartbeat position broadcasts in Phase 1 — spec.md
   only requires correction on drift-detection or resync-request, not
   continuous polling (which would also violate the "WebSocket not polling"
@@ -241,8 +241,8 @@ Premium rooms (Phase 2), under 2.5s for YouTube rooms (Phase 1). For Phase 1:
 ## 6. Auth boundary
 
 - **Room creation requires login.** Host authenticates (provider TBD —
-  `tasks/01-room-creation-and-join.md` / 11T-77 flags this as an open
-  implementation choice, not a fixed decision).
+  Linear issue 11T-77 flags this as an open implementation choice, not a
+  fixed decision).
 - **Joining never requires login.** A participant is just a WS connection +
   a `displayName` string. No participant account model exists in Phase 1.
 - Consequence for the data model: `Participant.id` is a per-connection
@@ -300,22 +300,23 @@ scaffold, not a future concern.
   Zod schema per event alongside each type; `Apps/backend` validates every
   incoming event against it before the switch and replies `{type: "error"}`
   on failure instead of proceeding with unchecked data. This is table stakes
-  before task 02 is marked done, not a nice-to-have.
+  before Linear issue 11T-78 is marked done, not a nice-to-have.
 - **Room IDs must not be client-chosen.** The current scaffold's
   `room:join` handler creates a room using whatever `roomId` string the
   client sent if one doesn't exist yet — that means any client can squat an
   arbitrary room ID, and there's no enforcement point where "room creation
   requires login" (spec.md P0) is actually checked at the transport layer.
   Fix: room IDs are generated server-side (e.g. `nanoid`) at creation time,
-  behind whatever auth check task 01 builds; the WS `room:join` event should
-  only ever *join* a room that's confirmed to exist, never silently create
-  one. This is a correctness fix for task 01, not a separate hardening pass.
+  behind whatever auth check Linear issue 11T-77 builds; the WS `room:join`
+  event should only ever *join* a room that's confirmed to exist, never
+  silently create one. This is a correctness fix for 11T-77, not a separate
+  hardening pass.
 - **Rate limiting on participant-originated events.** `chat:send` and
   `queue:add` have no write-frequency limit today. Token-bucket per
   `participantId`, held in the same in-memory `rooms.ts` process — no new
-  infra needed for Phase 1 scale. (Already flagged narrowly in
-  `tasks/04-open-text-chat.md`; stated here as a general rule so it isn't
-  missed for `queue:add` too.)
+  infra needed for Phase 1 scale. (Already flagged narrowly on Linear issue
+  11T-81; stated here as a general rule so it isn't missed for `queue:add`
+  too.)
 - **CORS is currently wide open.** `Server({ cors: { origin: "*" } })` in
   `Apps/backend/src/index.ts` is a dev-only placeholder. Must be restricted
   to the deployed `Apps/frontend` origin via an env var before any
@@ -372,7 +373,7 @@ scaffold, not a future concern.
   mock.** Spin up the actual server in-process in tests, connect real
   `socket.io-client` instances, and assert on emitted events. This is the
   only way to actually verify acceptance criteria like "a client in room A
-  never receives room B's events" (task 02) — mocking Socket.IO would test
+  never receives room B's events" (11T-78) — mocking Socket.IO would test
   the mock, not the room-scoping behavior that's the entire point of the
   task.
 - **What Phase 1 explicitly does NOT get automated coverage for:** real

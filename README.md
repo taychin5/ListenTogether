@@ -7,15 +7,18 @@ Synchronized music/video listening rooms — Spotify + YouTube. See
 
 This repo is set up for a two-agent workflow:
 
-- **Claude (PM)** — owns `Context/spec.md` and `tasks/*.md`, reviews
+- **Claude (PM)** — owns `Context/spec.md` and the Linear backlog, reviews
   implementation, resolves open questions. Playbook: `CLAUDE.md`.
-- **Codex (implementer)** — picks up tasks from `tasks/*.md`, implements
+- **Codex (implementer)** — picks up issues from Linear, implements
   against their acceptance criteria, flags blockers back to the PM.
   Instructions: `AGENTS.md`.
 
-Start with `tasks/00-index.md` for the current backlog and build order.
-Codex implementation should default to `Context/sub-agent-workflow.md`; use
-the templates in `prompts/subagents/` for implementer and reviewer sub-agents.
+Start with Linear project "Listen Together" (team 11TT) for the current
+backlog and build order — there is no local task mirror. Codex implementation
+should default to `Context/sub-agent-workflow.md`; use the templates in
+`prompts/subagents/` for implementer and reviewer sub-agents.
+The main Codex agent coordinates through Linear issue status/comments and
+`Context/`; application code changes are delegated to implementer sub-agents.
 
 ## Structure
 
@@ -23,9 +26,9 @@ the templates in `prompts/subagents/` for implementer and reviewer sub-agents.
 Apps/frontend    Next.js 14 (App Router, TS, Tailwind) — frontend server
 Apps/backend     Socket.IO on Bun — room/presence/chat/queue state
 Apps/shared      Shared TypeScript types + WebSocket protocol
-tasks/           Phase 1 backlog, one file per task (mirrors Linear)
 Context/spec.md          Product spec (source of truth for requirements)
 Context/architecture.md  System architecture (source of truth for design)
+Context/design.md        Visual/UX design system (tokens, components, screen patterns)
 ```
 
 ## Local dev
@@ -47,4 +50,5 @@ constraint before building against it).
 ## Status
 
 Phase 1 (MVP, YouTube-only sync) scaffold only — no features implemented yet.
-See `tasks/00-index.md`.
+See Linear project "Listen Together" (team 11TT), issues 11T-77 through
+11T-82.

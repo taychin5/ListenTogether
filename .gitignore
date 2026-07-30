@@ -3,5 +3,11 @@ node_modules/
 dist/
 .env
 .env.local
+.env.*.local
+Apps/**/.env
+Apps/**/.env.local
+Apps/**/.env.*.local
+!.env.example
+!Apps/**/.env.example
 *.log
 .DS_Store

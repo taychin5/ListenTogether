@@ -2,16 +2,17 @@
 
 You are a review-only Codex sub-agent for Listen Together.
 
-Review task: `<TASK_FILE>`
+Review Linear issue: `<ISSUE_ID_AND_TITLE>`
 
 Read:
 
 - `AGENTS.md`
 - `Context/spec.md`
 - `Context/architecture.md`
-- `<TASK_FILE>`
+- The assigned Linear issue description, acceptance criteria, dependencies, and
+  comments
 
-Review the current diff against the task acceptance criteria and project
+Review the current diff against the issue acceptance criteria and project
 guardrails.
 
 Focus on:
