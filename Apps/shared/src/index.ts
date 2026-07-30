@@ -32,6 +32,14 @@ export interface ChatMessage {
   sentAt: string;
 }
 
+export interface ChatReport {
+  id: string;
+  roomId: string;
+  messageId: string;
+  reportedByParticipantId: string;
+  createdAt: string;
+}
+
 export interface QueueItem {
   id: string;
   roomId: string;
@@ -59,13 +67,24 @@ export type WSClientEvent =
   | { type: "room:join"; roomId: string; displayName: string }
   | { type: "room:leave"; roomId: string }
   | { type: "chat:send"; roomId: string; body: string }
-  | { type: "queue:add"; roomId: string; item: Omit<QueueItem, "id" | "addedAt" | "roomId"> }
+  | { type: "chat:report"; roomId: string; messageId: string }
+  | {
+      type: "queue:add";
+      roomId: string;
+      item: Pick<QueueItem, "platform" | "externalId" | "title">;
+    }
+  | { type: "playback:ended"; roomId: string; queueItemId: string }
   | { type: "playback:control"; roomId: string; action: "play" | "pause" | "seek"; positionMs?: number }
   | { type: "resync:request"; roomId: string };
 
 export type WSServerEvent =
   | { type: "presence:update"; roomId: string; participants: Participant[] }
   | { type: "chat:message"; message: ChatMessage }
+  | { type: "chat:report:recorded"; report: ChatReport }
   | { type: "queue:update"; roomId: string; queue: QueueItem[] }
   | { type: "playback:update"; state: PlaybackState }
   | { type: "error"; message: string };
+
+// Runtime validation for the above — see Context/architecture.md §9 and
+// ./validation.ts. Re-exported here so consumers only need one import path.
+export { wsClientEventSchema, parseClientEvent } from "./validation";
