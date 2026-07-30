@@ -10,4 +10,6 @@ Apps/**/.env.*.local
 !.env.example
 !Apps/**/.env.example
 *.log
+*.tsbuildinfo
 .DS_Store
+.empty-leftover-ignore/
