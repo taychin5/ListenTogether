@@ -13,12 +13,13 @@ import type { WSClientEvent } from "./index";
 
 const roomIdField = z.string().min(1).max(128);
 
-const queueItemInput = z.object({
-  platform: z.enum(["youtube", "spotify"]),
-  externalId: z.string().min(1).max(256),
-  title: z.string().min(1).max(500),
-  addedByParticipantId: z.string().min(1),
-});
+const queueItemInput = z
+  .object({
+    platform: z.enum(["youtube", "spotify"]),
+    externalId: z.string().min(1).max(256),
+    title: z.string().min(1).max(500),
+  })
+  .strict();
 
 export const wsClientEventSchema = z.discriminatedUnion("type", [
   z.object({
@@ -35,10 +36,22 @@ export const wsClientEventSchema = z.discriminatedUnion("type", [
     roomId: roomIdField,
     body: z.string().min(1).max(2000), // hard cap — pairs with the rate limit in §9
   }),
+  z
+    .object({
+      type: z.literal("chat:report"),
+      roomId: roomIdField,
+      messageId: z.string().min(1).max(128),
+    })
+    .strict(),
   z.object({
     type: z.literal("queue:add"),
     roomId: roomIdField,
     item: queueItemInput,
+  }),
+  z.object({
+    type: z.literal("playback:ended"),
+    roomId: roomIdField,
+    queueItemId: z.string().min(1).max(128),
   }),
   z.object({
     type: z.literal("playback:control"),

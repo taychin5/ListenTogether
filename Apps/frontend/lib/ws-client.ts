@@ -11,6 +11,7 @@ import type { WSClientEvent, WSServerEvent } from "@listen-together/shared";
 const EVENT_TYPES: WSServerEvent["type"][] = [
   "presence:update",
   "chat:message",
+  "chat:report:recorded",
   "queue:update",
   "playback:update",
   "error",
@@ -20,10 +21,23 @@ export function connectToRoom(
   url: string,
   onEvent: (event: WSServerEvent) => void,
 ): { send: (event: WSClientEvent) => void; close: () => void } {
+  let lastJoinEvent: Extract<WSClientEvent, { type: "room:join" }> | null = null;
+  let joinSentForSocketId: string | undefined;
   const socket: Socket = io(url, {
+    transports: ["websocket"],
     reconnection: true,
     reconnectionDelay: 500,
     reconnectionDelayMax: 5000,
+  });
+
+  socket.on("connect", () => {
+    if (!lastJoinEvent || joinSentForSocketId === socket.id) return;
+    socket.emit(lastJoinEvent.type, lastJoinEvent);
+    joinSentForSocketId = socket.id;
+  });
+
+  socket.on("disconnect", () => {
+    joinSentForSocketId = undefined;
   });
 
   EVENT_TYPES.forEach((type) => {
@@ -31,7 +45,14 @@ export function connectToRoom(
   });
 
   return {
-    send: (event) => socket.emit(event.type, event),
+    send: (event) => {
+      if (event.type === "room:join") {
+        lastJoinEvent = event;
+        if (!socket.connected) return;
+        joinSentForSocketId = socket.id;
+      }
+      socket.emit(event.type, event);
+    },
     close: () => socket.close(),
   };
 }
